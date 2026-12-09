@@ -7,8 +7,9 @@ also has a browser version, ready for GitHub Pages, itch.io or any static web ho
 **Play in the browser:** https://hanswei.github.io/floating-point-inaccuracy-simulator/
 (full game: [/full/](https://hanswei.github.io/floating-point-inaccuracy-simulator/full/),
 demo: [/demo/](https://hanswei.github.io/floating-point-inaccuracy-simulator/demo/)).
-Downloads for offline play are on the
-[Releases](https://github.com/HansWei/floating-point-inaccuracy-simulator/releases) page.
+Desktop apps for Windows and macOS, and zips for offline play, are on the
+[Releases](https://github.com/HansWei/floating-point-inaccuracy-simulator/releases) page
+(see [Desktop apps](#desktop-apps-windows-and-macos)).
 
 Two editions:
 
@@ -115,9 +116,9 @@ build settings.
 
 | when | what happens |
 |---|---|
-| every push and pull request | builds both editions, runs `tests/smoke.js` and `tests/i18n_check.js`, keeps the two itch.io zips as a workflow artifact (run page, **Artifacts**) |
+| every push and pull request | builds both editions, runs `tests/smoke.js` and `tests/i18n_check.js`, keeps the two itch.io zips as a workflow artifact (run page, **Artifacts**); builds the desktop apps on macOS and Windows, runs their self-test and keeps them as the `desktop-macos` and `desktop-windows` artifacts |
 | push to `main` | also deploys the site to GitHub Pages: the landing page, `/full/` and `/demo/` |
-| push of a tag `v*` | also creates a release with both zips attached |
+| push of a tag `v*` | also creates a release with the web zips and the desktop apps attached, with the notes in `.github/release-notes.md` |
 
 Pages is set to **Settings > Pages > Source: GitHub Actions**. To redeploy without a code
 change, open the **Actions** tab, choose **build and publish** and **Run workflow** on
@@ -126,8 +127,12 @@ change, open the **Actions** tab, choose **build and publish** and **Run workflo
 To publish a release (for example after a game update):
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0
+git tag v1.1.0 && git push origin v1.1.0
 ```
+
+Before tagging a new version, set the same version in `desktop-app/package.json`,
+`desktop-app/src-tauri/Cargo.toml` and `desktop-app/src-tauri/tauri.conf.json`; the
+Windows installer file names and the apps' version information use it.
 
 Saves on Pages work as on itch.io. Each edition keeps its own `localStorage` key; the site
 origin is `hanswei.github.io`, which is shared with the account's other Pages sites.
@@ -135,6 +140,82 @@ origin is `hanswei.github.io`, which is shared with the account's other Pages si
 The parity and browser tests are not run in the workflow, because they compare against
 macOS Python, whose float results differ slightly from Linux. Run them locally before
 publishing a change to the game logic (see [Tests](#tests)).
+
+## Desktop apps (Windows and macOS)
+
+The desktop apps are the web version in its own window, made with
+[Tauri](https://tauri.app/): the same `index.html` from `dist/full` or `dist/demo`, shown
+by the system's web view (WebKit on macOS, Edge WebView2 on Windows). Each app is about
+3.5 MB, works offline, and keeps its save between launches. The full game and the demo
+are two separate apps with separate saves.
+
+| file on the Releases page | system | how to run |
+|---|---|---|
+| `floating-point-inaccuracy-simulator-macos.zip` (and `-demo-macos.zip`) | macOS 11 or later, Intel and Apple silicon | unzip, move the app to Applications, open it |
+| `floating-point-inaccuracy-simulator-windows-setup.exe` (and `-demo-windows-setup.exe`) | Windows 10 or 11 | run it; installs for the current user, no admin rights; uninstall from Settings > Apps |
+| `floating-point-inaccuracy-simulator-windows-portable.zip` (and `-demo-windows-portable.zip`) | Windows 10 or 11 | unzip and run the `.exe`; nothing is installed |
+
+The apps are not signed with a paid Apple or Microsoft certificate, so the first launch
+shows a warning:
+
+- **macOS** refuses the first launch because Apple "could not verify" the app. Open **System Settings >
+  Privacy & Security**, scroll down and click **Open Anyway**. If no button appears, run
+  `xattr -cr "/Applications/Floating Point Inaccuracy Simulator.app"` in Terminal once.
+- **Windows** SmartScreen says "Windows protected your PC". Click **More info**, then
+  **Run anyway**.
+
+Removing the warnings needs an Apple Developer ID (99 USD a year, then notarization) and
+a Windows code-signing certificate; Tauri signs with them when they are set as the
+[environment variables it documents](https://tauri.app/distribute/sign/macos/).
+
+Differences from the web version: **export save > download** puts `save.json` in the
+Downloads folder (macOS may ask once for permission), and saves live in the app's own storage
+instead of the browser's: `~/Library/WebKit/io.github.hanswei.fpis` on macOS
+(`.fpis.demo` for the demo) and `%LOCALAPPDATA%\io.github.hanswei.fpis` on Windows. To move
+a game between the browser and an app, use **export save** and **import save**.
+
+### Building the apps yourself
+
+Needs Python 3, Node.js 18+, [Rust](https://rustup.rs/) and, on Windows, the
+[Tauri prerequisites](https://tauri.app/start/prerequisites/) (Visual Studio C++ build
+tools; WebView2 ships with Windows 10 and 11).
+
+```bash
+python3 tools/build.py                       # the apps show dist/full and dist/demo
+cd desktop-app && npm ci
+npx tauri build --bundles app                # macOS; Windows: --bundles nsis
+npx tauri build --bundles app --config src-tauri/tauri.demo.conf.json   # the demo
+```
+
+The apps appear in `desktop-app/src-tauri/target/release/bundle/` (`macos/` or `nsis/`).
+CI builds one macOS app for both Intel and Apple silicon with
+`--target universal-apple-darwin`.
+
+`tools/desktop_selftest.py <app binary> full|demo` starts an app twice with
+`FPIS_SELFTEST` set: each run clicks five times, saves, downloads an exported save and
+quits, and the second run must find the first run's clicks. Without that variable the
+apps run normally.
+
+### Desktop builds on itch.io
+
+itch.io pages can offer the desktop apps next to the browser version. Upload each file
+with butler to a channel named after the system, so the itch.io app installs the right
+one:
+
+```bash
+butler push floating-point-inaccuracy-simulator-macos.zip <user>/<game>:mac
+butler push floating-point-inaccuracy-simulator-windows-portable.zip <user>/<game>:windows
+```
+
+### Desktop approaches compared
+
+| approach | app size | same game as the web version | verdict |
+|---|---|---|---|
+| **Tauri** (chosen) | about 3.5 MB; uses the system web view | yes, the same `index.html` | small; one project builds the macOS and Windows apps |
+| Electron | about 100 MB per app; bundles Chromium | yes | works, but 30 times bigger for a clicker |
+| PyInstaller of the Tkinter originals | about 10-20 MB | no: the originals lack languages, the demo's achievements and the 1000 goal, and their save-file path needs changes inside a frozen app | would ship an older game |
+| pywebview (Python wrapper around the web view) | about 15 MB with Python bundled | yes | the same idea as Tauri, but bigger |
+| Progressive web app ("Install" in the browser) | none | yes | no file to hand out or put on itch.io |
 
 ## Languages
 
@@ -245,6 +326,11 @@ node tests/i18n_check.js                      # every text has a translation (us
 python3 tools/check_log_rounding.py           # optional, about a minute
 ```
 
+`FPIS_BROWSER_CHANNEL=webkit python3 -m pytest -q tests/test_browser.py` runs the browser
+tests in WebKit, the engine of the macOS desktop app (after `python3 -m playwright install
+webkit`). `tools/desktop_selftest.py` checks a built desktop app (see
+[Building the apps yourself](#building-the-apps-yourself)).
+
 - `tests/test_parity.py` loads each original `.py` (and the desktop demo with
   achievements) with a fake Tkinter, plays 27 scripted and random games (over 24,000
   actions: clicks, purchases, prestiges, ticks, the delayed
@@ -317,11 +403,14 @@ original/      the two Tkinter games, unchanged (reference for the tests)
 desktop/       the demo with achievements as a Tkinter game (reference for the web demo)
 web/src/       index.html template, style.css, ui.js, i18n.js (translations), engines,
                Python number layer
+desktop-app/   the Windows and macOS apps (Tauri): src-tauri/tauri.conf.json (full game),
+               tauri.demo.conf.json (demo), src/main.rs (window, downloads, self-test)
 tools/         build.py (dist/ + zips + landing page), publish_itch.sh (butler),
-               gen_pow_exceptions.py, check_log_rounding.py
+               desktop_selftest.py, gen_pow_exceptions.py, check_log_rounding.py
 tests/         py_harness.py (runs originals headless), replay.js, pytest suites, smoke.js,
                i18n_check.js
-.github/workflows/publish.yml   build, smoke and translation tests, GitHub Pages and Releases
+.github/workflows/publish.yml   build, smoke and translation tests, desktop apps,
+                                GitHub Pages and Releases
 screenshots/   images for this README and the itch.io page
 ```
 

@@ -87,6 +87,8 @@ the computer holds it, rounding errors included.</p>
 <a class="play" href="demo/"><strong>play the demo</strong><br>
 <small>a short version: win at 1000 score, with its own achievements</small></a>
 <p><small>Progress is saved in this browser. Use "export save" in the game to back it up.</small></p>
+<p><small>Prefer an app that works offline?
+<a href="https://github.com/HansWei/floating-point-inaccuracy-simulator/releases/latest">Download it for Windows or macOS</a>.</small></p>
 </body>
 </html>
 """

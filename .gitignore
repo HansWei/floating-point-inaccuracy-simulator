@@ -7,3 +7,8 @@ __pycache__/
 venv/
 .DS_Store
 butler/
+
+# Desktop app (Tauri) build outputs
+desktop-app/node_modules/
+desktop-app/src-tauri/target/
+desktop-app/src-tauri/gen/

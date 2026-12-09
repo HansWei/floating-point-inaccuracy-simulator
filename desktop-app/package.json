@@ -1,0 +1,12 @@
+{
+  "name": "floating-point-inaccuracy-simulator-desktop",
+  "private": true,
+  "version": "1.1.0",
+  "description": "Desktop (Windows and macOS) wrapper for the web build, made with Tauri.",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}
