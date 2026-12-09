@@ -504,7 +504,7 @@
   afterChange();
   // For tests and the browser console.
   window.fpis = {
-    get game() { return game; }, save: save, render: render, loop: loop,
+    get game() { return game; }, save: save, render: render, loop: loop, flash: flashStatus,
     get lang() { return lang; }, missing: missing,
   };
 })();

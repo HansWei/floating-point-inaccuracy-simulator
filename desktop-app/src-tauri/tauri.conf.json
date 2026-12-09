@@ -1,0 +1,50 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
+  "productName": "Floating Point Inaccuracy Simulator",
+  "mainBinaryName": "floating-point-inaccuracy-simulator",
+  "version": "1.1.0",
+  "identifier": "io.github.hanswei.fpis",
+  "build": {
+    "frontendDist": "../../dist/full"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "Floating Point Inaccuracy Simulator",
+        "width": 640,
+        "height": 780,
+        "minWidth": 360,
+        "minHeight": 480,
+        "resizable": true,
+        "center": true,
+        "create": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["app", "nsis"],
+    "category": "SimulationGame",
+    "shortDescription": "An incremental game about floating-point rounding errors",
+    "copyright": "Game by PZ",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "signingIdentity": "-",
+      "minimumSystemVersion": "11.0"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser"
+      }
+    }
+  }
+}

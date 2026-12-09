@@ -180,6 +180,8 @@
     "save imported": ["存档已导入", "partida importada"],
     "new game started": ["已开始新游戏", "nueva partida empezada"],
     "Download is blocked here; copy the text instead.": ["这里无法下载，请改为复制文字。", "aquí no se puede descargar; copia el texto."],
+    // Shown by the desktop app after "download" (desktop-app/src-tauri/src/main.rs).
+    "save.json is in your Downloads folder": ["save.json 已保存到「下载」文件夹", "save.json está en tu carpeta de descargas"],
     "Your saved game could not be read, so a new game was started.": [
       "无法读取你的存档，所以开始了新游戏。",
       "no se pudo leer tu partida guardada, así que empezó una nueva."],

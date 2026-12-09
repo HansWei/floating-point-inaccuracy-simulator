@@ -2,10 +2,13 @@
 #
 #   every push and pull request: build both games, run the Node smoke and translation
 #     tests, and keep the two itch.io zips as a workflow artifact (Actions tab, run page,
-#     "Artifacts");
+#     "Artifacts"); also build the desktop apps (desktop-app/, Tauri) on macOS and
+#     Windows, run their self-test (tools/desktop_selftest.py) and keep them as the
+#     "desktop-macos" and "desktop-windows" artifacts;
 #   push to main (or a manual run on main): also deploy the site to GitHub Pages:
 #     <pages-url>/ (landing page), /full/ and /demo/;
-#   push of a tag v* (for example v1.0.0): also create a GitHub release with both zips.
+#   push of a tag v* (for example v1.1.0): also create a GitHub release with the web zips
+#     and the desktop apps.
 #
 # Pages needs Settings > Pages > Source set to "GitHub Actions". See README.md,
 # "Publishing on GitHub".
@@ -58,6 +61,75 @@ jobs:
         with:
           path: _site
 
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: desktop-app/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Add the Intel target (macOS builds one app for Intel and Apple silicon)
+        if: runner.os == 'macOS'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: desktop-app/src-tauri
+      - name: Build both games (the apps' content)
+        run: python tools/build.py
+      - name: Install the Tauri command-line tool
+        working-directory: desktop-app
+        run: npm ci
+      - name: Build the macOS apps
+        if: runner.os == 'macOS'
+        working-directory: desktop-app
+        run: |
+          npx tauri build --target universal-apple-darwin --bundles app
+          npx tauri build --target universal-apple-darwin --bundles app --config src-tauri/tauri.demo.conf.json
+      - name: Build the Windows apps
+        if: runner.os == 'Windows'
+        working-directory: desktop-app
+        run: |
+          npx tauri build --bundles nsis
+          npx tauri build --bundles nsis --config src-tauri/tauri.demo.conf.json
+      - name: Self-test and package (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          bundle=desktop-app/src-tauri/target/universal-apple-darwin/release/bundle/macos
+          python tools/desktop_selftest.py "$bundle/Floating Point Inaccuracy Simulator.app/Contents/MacOS/floating-point-inaccuracy-simulator" full
+          python tools/desktop_selftest.py "$bundle/Floating Point Inaccuracy Simulator Demo.app/Contents/MacOS/floating-point-inaccuracy-simulator-demo" demo
+          mkdir -p out
+          ditto -c -k --keepParent "$bundle/Floating Point Inaccuracy Simulator.app" out/floating-point-inaccuracy-simulator-macos.zip
+          ditto -c -k --keepParent "$bundle/Floating Point Inaccuracy Simulator Demo.app" out/floating-point-inaccuracy-simulator-demo-macos.zip
+      - name: Self-test and package (Windows)
+        if: runner.os == 'Windows'
+        run: |
+          release=desktop-app/src-tauri/target/release
+          python tools/desktop_selftest.py "$release/floating-point-inaccuracy-simulator.exe" full
+          python tools/desktop_selftest.py "$release/floating-point-inaccuracy-simulator-demo.exe" demo
+          mkdir -p out
+          cp "$release/bundle/nsis/Floating Point Inaccuracy Simulator_"*-setup.exe out/floating-point-inaccuracy-simulator-windows-setup.exe
+          cp "$release/bundle/nsis/Floating Point Inaccuracy Simulator Demo_"*-setup.exe out/floating-point-inaccuracy-simulator-demo-windows-setup.exe
+          7z a -tzip out/floating-point-inaccuracy-simulator-windows-portable.zip "./$release/floating-point-inaccuracy-simulator.exe"
+          7z a -tzip out/floating-point-inaccuracy-simulator-demo-windows-portable.zip "./$release/floating-point-inaccuracy-simulator-demo.exe"
+      - name: Keep the desktop apps
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ runner.os == 'macOS' && 'macos' || 'windows' }}
+          path: out/*
+          if-no-files-found: error
+
   pages:
     needs: build
     if: github.ref == 'refs/heads/main'
@@ -73,22 +145,28 @@ jobs:
         uses: actions/deploy-pages@v4
 
   release:
-    needs: build
+    needs: [build, desktop]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: itch-zips
           path: zips
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: desktop-*
+          path: zips
+          merge-multiple: true
       - name: Create the release
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
         run: |
-          gh release create "$TAG" zips/*.zip \
+          gh release create "$TAG" zips/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "floating point inaccuracy simulator $TAG" \
-            --notes "Web builds of both games. Each zip has index.html at its root: upload it to itch.io as an HTML game, or unzip it and open index.html. Play online: https://hanswei.github.io/floating-point-inaccuracy-simulator/"
+            --notes-file .github/release-notes.md

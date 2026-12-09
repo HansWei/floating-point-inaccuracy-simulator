@@ -7,7 +7,9 @@ itch.io embeds HTML games), importing a desktop save.json, and a 320 px wide lay
 
 Skipped unless Playwright is installed:  pip install pytest playwright
 Uses the installed Google Chrome (or set FPIS_BROWSER_CHANNEL=chromium after
-`playwright install chromium`). Set FPIS_SCREENSHOTS=<dir> to save screenshots.
+`playwright install chromium`). FPIS_BROWSER_CHANNEL=webkit (after
+`playwright install webkit`) runs the suite in WebKit, the engine of the macOS
+desktop app. Set FPIS_SCREENSHOTS=<dir> to save screenshots.
 """
 
 from __future__ import annotations
@@ -93,7 +95,10 @@ def server():
 def browser():
     with playwright_sync.sync_playwright() as p:
         try:
-            b = p.chromium.launch(channel=CHANNEL if CHANNEL != "chromium" else None)
+            if CHANNEL == "webkit":
+                b = p.webkit.launch()
+            else:
+                b = p.chromium.launch(channel=CHANNEL if CHANNEL != "chromium" else None)
         except Exception as err:  # noqa: BLE001
             pytest.skip(f"no browser: {err}")
         yield b
